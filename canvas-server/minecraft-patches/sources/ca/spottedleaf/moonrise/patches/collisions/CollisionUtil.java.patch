@@ -19,7 +19,7 @@
      /*
        A couple of rules for VoxelShape collisions:
        Two shapes only intersect if they are actually more than EPSILON units into each other. This also applies to movement
-@@ -1935,6 +_,18 @@
+@@ -1935,16 +_,60 @@
          final int minChunkZ = minBlockZ >> 4;
          final int maxChunkZ = maxBlockZ >> 4;
  
@@ -38,7 +38,12 @@
          final boolean loadChunks = (collisionFlags & COLLISION_FLAG_LOAD_CHUNKS) != 0;
          final ChunkSource chunkSource = world.getChunkSource();
          // Canvas start - region threading
-@@ -1947,6 +_,38 @@
+         final int chunkRad = 4;
+         final boolean ownsEveryChunk = ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(
+             world, minChunkX, minChunkZ, maxChunkX, maxChunkZ, chunkRad
+         );
+         final boolean searchingOneChunk = minChunkX == maxChunkX && minChunkZ == maxChunkZ;
+         // Canvas end - region threading
  
          for (int currChunkZ = minChunkZ; currChunkZ <= maxChunkZ; ++currChunkZ) {
              for (int currChunkX = minChunkX; currChunkX <= maxChunkX; ++currChunkX) {
@@ -75,5 +80,3 @@
 +                }
 +                // Canvas end - bound the chunk sweep by the ticking region
                  // Folia & Canvas start - region threading
-                 // if ownsEveryChunk is true, every per-chunk check would pass, so we can skip per-chunk checks
-                 // if ownsEveryChunk is false and only one chunk, per-chunk check is the same chunk, answer

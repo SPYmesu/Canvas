@@ -54,10 +54,10 @@ index 9dcf2e96f8cd6d85d207e02c67c3ca782e02555c..45c9cf94cdd9fddfdbc9c6397e952714
          final List<Entity> passengers = entity.getPassengers();
          final List<String> passengerStrings = new ArrayList<>(passengers.size());
 diff --git a/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java b/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
-index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0aac6dcb5 100644
+index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..4c363586c04de8806dba7c6fae8f5b771bdf4e26 100644
 --- a/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
 +++ b/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
-@@ -1,5 +1,11 @@
+@@ -1,6 +1,15 @@
  package ca.spottedleaf.moonrise.common.util;
  
 +import io.papermc.paper.threadedregions.RegionShutdownThread;
@@ -67,9 +67,13 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
 +import io.papermc.paper.threadedregions.TickRegionScheduler;
 +import io.papermc.paper.threadedregions.TickRegions;
  import net.minecraft.core.BlockPos;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
++import net.minecraft.server.network.ServerGamePacketListenerImpl;
  import net.minecraft.world.entity.Entity;
  import net.minecraft.world.level.ChunkPos;
-@@ -15,17 +21,126 @@ public class TickThread extends Thread {
+ import net.minecraft.world.level.Level;
+@@ -15,17 +24,126 @@ public class TickThread extends Thread {
  
      private static final Logger LOGGER = LoggerFactory.getLogger(TickThread.class);
  
@@ -110,8 +114,8 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
 +        final java.text.DecimalFormat format = TWO_DECIMALS.get();
 +
 +        return "(" + format.format(vec.x) + "," + format.format(vec.y) + "," + format.format(vec.z) + ")";
-     }
- 
++    }
++
 +    private static String dumpEntityWithoutReferences(final Entity entity) {
 +        if (entity == null) {
 +            return "{null}";
@@ -148,8 +152,8 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
 +        }
 +
 +        return base + "}";
-+    }
-+
+     }
+ 
 +    public static String getEntityContext(final Entity entity) {
 +        final java.util.List<Entity> passengers = entity.getPassengers();
 +        final java.util.List<String> passengerStrings = new java.util.ArrayList<>(passengers.size());
@@ -198,7 +202,7 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
              throw new IllegalStateException(reason);
          }
      }
-@@ -34,7 +149,7 @@ public class TickThread extends Thread {
+@@ -34,7 +152,7 @@ public class TickThread extends Thread {
          if (!isTickThreadFor(world, pos)) {
              final String ex = "Thread failed main thread check: " +
                                 reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", block_pos=" + pos;
@@ -207,7 +211,7 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
              throw new IllegalStateException(ex);
          }
      }
-@@ -43,7 +158,7 @@ public class TickThread extends Thread {
+@@ -43,7 +161,7 @@ public class TickThread extends Thread {
          if (!isTickThreadFor(world, pos, blockRadius)) {
              final String ex = "Thread failed main thread check: " +
                  reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", block_pos=" + pos + ", block_radius=" + blockRadius;
@@ -216,7 +220,7 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
              throw new IllegalStateException(ex);
          }
      }
-@@ -52,7 +167,7 @@ public class TickThread extends Thread {
+@@ -52,7 +170,7 @@ public class TickThread extends Thread {
          if (!isTickThreadFor(world, pos)) {
              final String ex = "Thread failed main thread check: " +
                  reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", chunk_pos=" + pos;
@@ -225,7 +229,7 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
              throw new IllegalStateException(ex);
          }
      }
-@@ -61,7 +176,7 @@ public class TickThread extends Thread {
+@@ -61,7 +179,7 @@ public class TickThread extends Thread {
          if (!isTickThreadFor(world, chunkX, chunkZ)) {
              final String ex = "Thread failed main thread check: " +
                  reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", chunk_pos=" + new ChunkPos(chunkX, chunkZ);
@@ -234,7 +238,7 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
              throw new IllegalStateException(ex);
          }
      }
-@@ -69,8 +184,10 @@ public class TickThread extends Thread {
+@@ -69,8 +187,10 @@ public class TickThread extends Thread {
      public static void ensureTickThread(final Entity entity, final String reason) {
          if (!isTickThreadFor(entity)) {
              final String ex = "Thread failed main thread check: " +
@@ -247,7 +251,7 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
              throw new IllegalStateException(ex);
          }
      }
-@@ -79,7 +196,7 @@ public class TickThread extends Thread {
+@@ -79,7 +199,7 @@ public class TickThread extends Thread {
          if (!isTickThreadFor(world, aabb)) {
              final String ex = "Thread failed main thread check: " +
                  reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", aabb=" + aabb;
@@ -256,7 +260,7 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
              throw new IllegalStateException(ex);
          }
      }
-@@ -88,7 +205,7 @@ public class TickThread extends Thread {
+@@ -88,7 +208,7 @@ public class TickThread extends Thread {
          if (!isTickThreadFor(world, blockX, blockZ)) {
              final String ex = "Thread failed main thread check: " +
                  reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", block_pos=" + new Vec3(blockX, 0.0, blockZ);
@@ -265,7 +269,7 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
              throw new IllegalStateException(ex);
          }
      }
-@@ -123,50 +240,192 @@ public class TickThread extends Thread {
+@@ -123,50 +243,193 @@ public class TickThread extends Thread {
      }
  
      public static boolean isShutdownThread() {
@@ -399,7 +403,7 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
 +        if (entity == null) {
 +            return true;
 +        }
-+        // Canvas start - optimize thread check
++
 +        final Thread thread = Thread.currentThread();
 +        final ThreadedRegionizer.ThreadedRegion<TickRegions.TickRegionData, TickRegions.TickRegionSectionData> region;
 +        if (!(thread instanceof TickRegionScheduler.TickThreadRunner threadRunner)) {
@@ -415,32 +419,33 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
 +        if (thread instanceof RegionShutdownThread) {
 +            return true;
 +        }
-+        // Canvas end - optimize thread check
++
 +        if (region == null) {
 +            if (thread instanceof TickRegionScheduler.TickThreadRunner threadRunner && RegionizedServer.getGlobalTickData() == threadRunner.currentTickingTask) { // Canvas - optimize thread check
-+                if (entity instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-+                    final net.minecraft.server.network.ServerGamePacketListenerImpl possibleBad = serverPlayer.connection;
++                if (entity instanceof ServerPlayer serverPlayer) {
++                    final ServerGamePacketListenerImpl possibleBad = serverPlayer.connection;
 +                    if (possibleBad == null) {
 +                        return true;
 +                    }
 +
 +                    final net.minecraft.network.PacketListener packetListener = possibleBad.connection.getPacketListener();
-+                    if (packetListener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl gamePacketListener) {
-+                        return gamePacketListener.waitingForSwitchToConfig;
-+                    }
-+                    if (packetListener instanceof net.minecraft.server.network.ServerConfigurationPacketListenerImpl configurationPacketListener) {
++                    if (packetListener instanceof ServerGamePacketListenerImpl gamePacketListener) {
++                        return gamePacketListener.isOwnedByGlobalTick();
++                    } else if (packetListener instanceof ServerConfigurationPacketListenerImpl configurationPacketListener) {
 +                        return configurationPacketListener.switchToMain == null;
 +                    }
++
 +                    return true;
 +                } else {
 +                    return false;
 +                }
 +            }
-+            // Canvas - optimize thread check
-+            if (entity instanceof net.minecraft.server.level.ServerPlayer) {
++
++            if (entity instanceof ServerPlayer) {
 +                // off-main access to server player is never ok, server player is owned by one of global context or region context always
 +                return false;
 +            }
++
 +            // only own entities that have not yet been added to the world
 +
 +            // if the entity is removed, then it was in the world previously - which means that a region containing its location
@@ -462,8 +467,8 @@ index aae6b1ca2f3060efd3bb7877d07a7a0bd211acbe..741d5a6c5fe0b2b9a917db16b2f642b0
 +            return true;
 +        }
 +
-+        if (entity instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-+            net.minecraft.server.network.ServerGamePacketListenerImpl conn = serverPlayer.connection;
++        if (entity instanceof ServerPlayer serverPlayer) {
++            final ServerGamePacketListenerImpl conn = serverPlayer.connection;
 +            return conn != null && worldData.hasConnection(conn.connection);
 +        } else {
 +            return ((entity.hasNullCallback() || entity.isRemoved())) && isTickThreadFor(world, entity.chunkPosition());
@@ -536,10 +541,10 @@ index c1629a36b38d5300551f266f6470cd29fb064eaf..d991478fc51cb17d44f7881c08fbd391
          for (GoalType internalType : GoalType.values()) {
              if (internalType == type) {
 diff --git a/src/main/java/io/papermc/paper/SparksFly.java b/src/main/java/io/papermc/paper/SparksFly.java
-index 62e2d5704c348955bc8284dc2d54c933b7bcdd06..8fc549aab454600e33278d097e5313cf8e68da4f 100644
+index 62e2d5704c348955bc8284dc2d54c933b7bcdd06..2b0b4560027ab92b30c97ffee6f8a9794995ea21 100644
 --- a/src/main/java/io/papermc/paper/SparksFly.java
 +++ b/src/main/java/io/papermc/paper/SparksFly.java
-@@ -33,16 +33,16 @@ public final class SparksFly {
+@@ -33,15 +33,16 @@ public final class SparksFly {
  
      private final Logger logger;
      private final PaperSparkModule spark;
@@ -553,13 +558,13 @@ index 62e2d5704c348955bc8284dc2d54c933b7bcdd06..8fc549aab454600e33278d097e5313cf
 -        this.mainThreadTaskQueue = new ConcurrentLinkedQueue<>();
 +        // this.mainThreadTaskQueue = new ConcurrentLinkedQueue<>(); // Folia - region threading
          this.logger = Logger.getLogger(ID);
-         this.logger.log(Level.INFO, "This server bundles the spark profiler. For more information please visit https://docs.papermc.io/paper/profiling");
--        this.spark = PaperSparkModule.create(Compatibility.VERSION_1_0, server, this.logger, new PaperScheduler() {
-+        this.spark = io.canvasmc.canvas.spark.FoliaSparkPlugin.create(server, this.logger, new PaperScheduler() { // Canvas - support spark
+-        this.logger.log(Level.INFO, "This server bundles the spark profiler. For more information please visit https://docs.papermc.io/paper/profiling");
++        // this.logger.log(Level.INFO, "This server bundles the spark profiler. For more information please visit https://docs.papermc.io/paper/profiling"); // Canvas - spark is unsupported
++        this.logger.log(Level.INFO, "The bundled spark profiler is not supported in region threaded environments."); // Canvas - spark is unsupported
+         this.spark = PaperSparkModule.create(Compatibility.VERSION_1_0, server, this.logger, new PaperScheduler() {
              @Override
              public void executeAsync(final Runnable runnable) {
-                 MCUtil.scheduleAsyncTask(this.catching(runnable, "asynchronous"));
-@@ -50,7 +50,7 @@ public final class SparksFly {
+@@ -50,7 +51,7 @@ public final class SparksFly {
  
              @Override
              public void executeSync(final Runnable runnable) {
@@ -568,7 +573,7 @@ index 62e2d5704c348955bc8284dc2d54c933b7bcdd06..8fc549aab454600e33278d097e5313cf
              }
  
              private Runnable catching(final Runnable runnable, final String type) {
-@@ -88,10 +88,7 @@ public final class SparksFly {
+@@ -88,10 +89,7 @@ public final class SparksFly {
      }
  
      public void executeMainThreadTasks() {
@@ -580,15 +585,31 @@ index 62e2d5704c348955bc8284dc2d54c933b7bcdd06..8fc549aab454600e33278d097e5313cf
      }
  
      public void enableEarlyIfRequested() {
-@@ -179,7 +176,7 @@ public final class SparksFly {
+@@ -107,6 +105,7 @@ public final class SparksFly {
      }
  
-     private static boolean shouldEnableImmediately() {
--        return GlobalConfiguration.get().spark.enableImmediately;
-+        return false; // Canvas - support spark
+     public void enableAfterPlugins(final Server server) {
++        if (true) return; // Canvas - spark is unsupported
+         final boolean isPluginPreferred = isPluginPreferred();
+         final boolean isPluginEnabled = isPluginEnabled(server);
+         if (!isPluginPreferred || !isPluginEnabled) {
+@@ -145,6 +144,7 @@ public final class SparksFly {
      }
  
-     public static final class CommandImpl extends Command {
+     public void registerCommandAfterPlugins(final Server server) {
++        if (true) return; // Canvas - spark is unsupported
+         if ((!isPluginPreferred() || !isPluginEnabled(server)) && server.getCommandMap().getCommand(COMMAND_NAME) == null) {
+             this.registerCommand(server);
+         }
+@@ -171,7 +171,7 @@ public final class SparksFly {
+     }
+ 
+     public static boolean isPluginPreferred() {
+-        return Boolean.getBoolean(PREFER_SPARK_PLUGIN_PROPERTY);
++        return true; // Canvas - spark is unsupported, always allow the spark plugin to load
+     }
+ 
+     private static boolean isPluginEnabled(final Server server) {
 diff --git a/src/main/java/io/papermc/paper/adventure/ChatProcessor.java b/src/main/java/io/papermc/paper/adventure/ChatProcessor.java
 index 1e0e0a89630c949b1323db196ad2eff2bc0b7fc1..8295af85c3b393a7c18de630d1c3427302a22d3a 100644
 --- a/src/main/java/io/papermc/paper/adventure/ChatProcessor.java
@@ -1407,7 +1428,7 @@ index 21d8be83ab0a57941a9f7cc175900de50c6f1363..1c0ff62016b6d70567cf99cb76d6e269
      }
  
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index e0faeff6fc9b464ac96ba558c498b6717b7b6dc2..02a50e7d3ad415fd9bfd37f4bc624c6067cab9b1 100644
+index e0faeff6fc9b464ac96ba558c498b6717b7b6dc2..f94001ed2eac0beb25f54c74b7a98e51afa482bd 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 @@ -293,7 +293,7 @@ public final class CraftServer implements Server {
@@ -1528,7 +1549,7 @@ index e0faeff6fc9b464ac96ba558c498b6717b7b6dc2..02a50e7d3ad415fd9bfd37f4bc624c60
 +            // - isn't in shutdown
 +            // - no players in the world
 +
-+            if (handle.canvas$unloadTicket.isPresent()) {
++            if (handle.canvas$isUnloading()) {
 +                callback.accept(io.canvasmc.canvas.WorldUnloadResult.FAIL_ALREADY_UNLOADING);
 +                return;
 +            }
@@ -1569,7 +1590,7 @@ index e0faeff6fc9b464ac96ba558c498b6717b7b6dc2..02a50e7d3ad415fd9bfd37f4bc624c60
 +            }
 +
 +            // propagate the unload ticket for regions to start descheduling
-+            handle.canvas$unloadTicket.propagate(new io.canvasmc.canvas.threadedregions.ticket.UnloadTicket(callback, save));
++            handle.canvas$tickets.propagate(new io.canvasmc.canvas.threadedregions.ticket.UnloadTicket(callback, save));
 +
 +            final io.canvasmc.canvas.threadedregions.world.WorldShutdownThread worldShutdownThread = new io.canvasmc.canvas.threadedregions.world.WorldShutdownThread(
 +                handle, () -> {
@@ -3903,10 +3924,10 @@ index 32e426513f3e710abeda3363a4e2a08fe902c703..2655d6c0c58c27bd532d13fab723863c
      }
  
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
-index c4dc9ba475d2c2f36fac592f54b92894d66d4e8c..61a46f90cc541273ec9f44dc605d561c69304a03 100644
+index 0610dbd25f754bba00de3035299c3afa0c0c1f9c..ac614b2e0933ce9a9f69d5a9c78eb57f21d34819 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
-@@ -118,6 +118,7 @@ public class CraftLivingEntity extends CraftEntity implements LivingEntity {
+@@ -119,6 +119,7 @@ public class CraftLivingEntity extends CraftEntity implements LivingEntity {
  
      @Override
      public net.minecraft.world.entity.LivingEntity getHandle() {
@@ -3914,7 +3935,7 @@ index c4dc9ba475d2c2f36fac592f54b92894d66d4e8c..61a46f90cc541273ec9f44dc605d561c
          return (net.minecraft.world.entity.LivingEntity) this.entity;
      }
  
-@@ -509,7 +510,7 @@ public class CraftLivingEntity extends CraftEntity implements LivingEntity {
+@@ -510,7 +511,7 @@ public class CraftLivingEntity extends CraftEntity implements LivingEntity {
  
      @Override
      public boolean addPotionEffect(PotionEffect effect) {
