@@ -1,0 +1,90 @@
+name: Build paperclip
+
+# Builds the runnable server jar (paperclip, Mojang mappings) for the fork.
+# Push to a ver/* branch: the jar is kept as a workflow artifact.
+# Published release: the jar is also attached to the release. The tag must look like
+# <mcVersion>.build.<N>-<channel> (e.g. 26.4.1.build.1-alpha); N becomes the build number in the version string.
+
+on:
+  push:
+    branches: ["ver/**", "port/**"]
+  release:
+    types: [published]
+
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paperclip-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Build number from release tag
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          n="$(printf '%s' "$TAG" | sed -nE 's/^.*\.build\.([0-9]+)-[a-z]+$/\1/p')"
+          prop() { sed -nE "s/^$1 *= *(.*)$/\1/p" gradle.properties | tr -d '[:space:]'; }
+          expected="$(prop mcVersion).build.$n-$(prop channel | tr '[:upper:]' '[:lower:]')"
+          if [ -z "$n" ] || [ "$TAG" != "$expected" ]; then
+            echo "Tag $TAG must be <mcVersion>.build.<N>-<channel> from gradle.properties, e.g. $expected" >&2
+            exit 1
+          fi
+          echo "BUILD_NUMBER=$n" >> "$GITHUB_ENV"
+
+      # Two invocations: canvas-server's build script (and its paperclip task) exists only after patches are applied.
+      - name: Apply patches
+        run: ./gradlew applyAllPatches
+
+      - name: Build paperclip
+        run: ./gradlew createPaperclipJar
+
+      - name: Checksum
+        working-directory: canvas-server/build/libs
+        run: for jar in canvas-paperclip-*.jar; do sha256sum "$jar" | tee "$jar.sha256"; done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: canvas-paperclip
+          path: canvas-server/build/libs/canvas-paperclip-*
+
+  release:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: canvas-paperclip
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" canvas-paperclip-* --clobber -R "$GITHUB_REPOSITORY"
